@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expense Tracker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f8f9fa; --surface: #ffffff; --border: #dee2e6;
+    --text: #212529; --text-muted: #6c757d; --accent: #0d6efd;
+    --green: #198754; --red: #dc3545; --orange: #fd7e14;
+    --purple: #6f42c1; --teal: #20c997; --radius: 8px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; padding: 24px; }
+  .container { max-width: 1000px; margin: 0 auto; }
+  h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: 4px; }
+  .subtitle { color: var(--text-muted); margin-bottom: 24px; font-size: 0.95rem; }
+
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  @media (max-width: 700px) { .stats-row { grid-template-columns: 1fr 1fr; } }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; }
+  .stat-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 4px; }
+  .stat-value { font-size: 1.5rem; font-weight: 700; }
+  .stat-value.expense { color: var(--red); }
+  .stat-value.income { color: var(--green); }
+  .stat-value.balance { color: var(--accent); }
+  .stat-sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+
+  .main-grid { display: grid; grid-template-columns: 320px 1fr; gap: 24px; }
+  @media (max-width: 768px) { .main-grid { grid-template-columns: 1fr; } }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 16px; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--text-muted); margin-bottom: 4px; }
+  .field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; outline: none; font-family: inherit; }
+  .field input:focus, .field select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(13,110,253,0.1); }
+
+  .type-toggle { display: flex; gap: 0; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .type-toggle button { flex: 1; padding: 8px; border: none; background: var(--surface); cursor: pointer; font-size: 0.85rem; font-weight: 500; color: var(--text-muted); transition: all 0.15s; }
+  .type-toggle button.active-expense { background: var(--red); color: white; }
+  .type-toggle button.active-income { background: var(--green); color: white; }
+
+  .btn { padding: 10px 20px; border: none; border-radius: 6px; font-size: 0.9rem; font-weight: 600; cursor: pointer; width: 100%; transition: all 0.15s; }
+  .btn-add { background: var(--accent); color: white; }
+  .btn-add:hover { background: #0b5ed7; }
+
+  /* Chart area */
+  .chart-container { margin-bottom: 20px; }
+  canvas { width: 100% !important; height: 200px !important; }
+
+  /* Category breakdown */
+  .cat-list { margin-top: 12px; }
+  .cat-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
+  .cat-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .cat-name { flex: 1; font-size: 0.85rem; }
+  .cat-amount { font-size: 0.85rem; font-weight: 600; }
+  .cat-bar-track { flex: 0 0 80px; height: 6px; background: #e9ecef; border-radius: 3px; overflow: hidden; }
+  .cat-bar-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+
+  /* Transactions table */
+  .transactions-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .filter-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .filter-row select, .filter-row input { padding: 6px 10px; border: 1px solid var(--border); border-radius: 5px; font-size: 0.8rem; outline: none; }
+  .tx-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .tx-table th { text-align: left; padding: 8px 10px; border-bottom: 2px solid var(--border); font-weight: 600; color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; }
+  .tx-table td { padding: 10px; border-bottom: 1px solid #f5f5f5; }
+  .tx-table tr:hover { background: #f8f9fa; }
+  .tx-type { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 600; }
+  .tx-type.expense { background: #ffebee; color: var(--red); }
+  .tx-type.income { background: #e8f5e9; color: var(--green); }
+  .tx-amount { font-weight: 600; }
+  .tx-amount.expense { color: var(--red); }
+  .tx-amount.income { color: var(--green); }
+  .tx-delete { color: var(--text-muted); cursor: pointer; font-size: 0.8rem; opacity: 0.4; transition: opacity 0.15s; }
+  .tx-delete:hover { opacity: 1; color: var(--red); }
+  .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-size: 0.9rem; }
+
+  .export-btn { padding: 6px 14px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); font-size: 0.8rem; cursor: pointer; color: var(--text-muted); }
+  .export-btn:hover { background: #e9ecef; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Expense Tracker</h1>
+  <p class="subtitle">Track income and expenses by category. All data is stored locally in your browser.</p>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-label">Total Income</div><div class="stat-value income" id="s-income">$0.00</div><div class="stat-sub" id="s-income-count">0 transactions</div></div>
+    <div class="stat-card"><div class="stat-label">Total Expenses</div><div class="stat-value expense" id="s-expense">$0.00</div><div class="stat-sub" id="s-expense-count">0 transactions</div></div>
+    <div class="stat-card"><div class="stat-label">Net Balance</div><div class="stat-value balance" id="s-balance">$0.00</div><div class="stat-sub" id="s-balance-note">&nbsp;</div></div>
+    <div class="stat-card"><div class="stat-label">This Month</div><div class="stat-value" id="s-month">$0.00</div><div class="stat-sub" id="s-month-note">&nbsp;</div></div>
+  </div>
+
+  <div class="main-grid">
+    <div>
+      <div class="card" style="margin-bottom:16px;">
+        <h2>Add Transaction</h2>
+        <div class="type-toggle">
+          <button id="btn-expense" class="active-expense" onclick="setType('expense')">Expense</button>
+          <button id="btn-income" onclick="setType('income')">Income</button>
+        </div>
+        <div class="field"><label>Description</label><input id="tx-desc" placeholder="Lunch, Office supplies..."></div>
+        <div class="field"><label>Amount ($)</label><input id="tx-amount" type="number" min="0" step="0.01" placeholder="0.00"></div>
+        <div class="field"><label>Category</label><select id="tx-cat"></select></div>
+        <div class="field"><label>Date</label><input id="tx-date" type="date"></div>
+        <button class="btn btn-add" onclick="addTransaction()">Add Transaction</button>
+      </div>
+
+      <div class="card">
+        <h2>Spending by Category</h2>
+        <div class="cat-list" id="cat-breakdown"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="transactions-header">
+          <h2 style="margin-bottom:0;">Transactions</h2>
+          <button class="export-btn" onclick="exportCSV()">Export CSV</button>
+        </div>
+        <div class="filter-row">
+          <select id="filter-type" onchange="renderTransactions()">
+            <option value="all">All Types</option><option value="expense">Expenses</option><option value="income">Income</option>
+          </select>
+          <select id="filter-cat" onchange="renderTransactions()"><option value="all">All Categories</option></select>
+          <input type="month" id="filter-month" onchange="renderTransactions()">
+        </div>
+        <div id="tx-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const EXPENSE_CATS = ['Food & Dining','Transportation','Utilities','Rent/Mortgage','Office Supplies','Marketing','Software','Insurance','Payroll','Travel','Entertainment','Other'];
+const INCOME_CATS = ['Sales Revenue','Service Income','Consulting','Interest','Investments','Refunds','Other Income'];
+const CAT_COLORS = ['#dc3545','#fd7e14','#ffc107','#198754','#0d6efd','#6f42c1','#20c997','#e83e8c','#795548','#607d8b','#ff5722','#9c27b0'];
+
+let transactions = JSON.parse(localStorage.getItem('biz-expenses') || '[]');
+let currentType = 'expense';
+
+function setType(type) {
+  currentType = type;
+  document.getElementById('btn-expense').className = type === 'expense' ? 'active-expense' : '';
+  document.getElementById('btn-income').className = type === 'income' ? 'active-income' : '';
+  populateCategories();
+}
+
+function populateCategories() {
+  const sel = document.getElementById('tx-cat');
+  const cats = currentType === 'expense' ? EXPENSE_CATS : INCOME_CATS;
+  sel.innerHTML = cats.map(c => `<option>${c}</option>`).join('');
+}
+
+function populateFilterCats() {
+  const sel = document.getElementById('filter-cat');
+  const all = [...new Set(transactions.map(t => t.category))].sort();
+  sel.innerHTML = '<option value="all">All Categories</option>' + all.map(c => `<option>${c}</option>`).join('');
+}
+
+function save() { localStorage.setItem('biz-expenses', JSON.stringify(transactions)); }
+
+function addTransaction() {
+  const desc = document.getElementById('tx-desc').value.trim();
+  const amount = parseFloat(document.getElementById('tx-amount').value);
+  const cat = document.getElementById('tx-cat').value;
+  const date = document.getElementById('tx-date').value;
+  if (!desc || !amount || amount <= 0 || !date) return;
+  transactions.unshift({ id: Date.now(), type: currentType, desc, amount, category: cat, date });
+  save();
+  document.getElementById('tx-desc').value = '';
+  document.getElementById('tx-amount').value = '';
+  renderAll();
+}
+
+function deleteTransaction(id) {
+  transactions = transactions.filter(t => t.id !== id);
+  save();
+  renderAll();
+}
+
+function fmt(n) { return n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+
+function renderStats() {
+  const income = transactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const expense = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  const balance = income - expense;
+  const incCount = transactions.filter(t => t.type === 'income').length;
+  const expCount = transactions.filter(t => t.type === 'expense').length;
+
+  document.getElementById('s-income').textContent = '$' + fmt(income);
+  document.getElementById('s-expense').textContent = '$' + fmt(expense);
+  document.getElementById('s-balance').textContent = (balance >= 0 ? '$' : '-$') + fmt(Math.abs(balance));
+  document.getElementById('s-balance').className = 'stat-value ' + (balance >= 0 ? 'income' : 'expense');
+  document.getElementById('s-income-count').textContent = incCount + ' transaction' + (incCount !== 1 ? 's' : '');
+  document.getElementById('s-expense-count').textContent = expCount + ' transaction' + (expCount !== 1 ? 's' : '');
+  document.getElementById('s-balance-note').textContent = balance >= 0 ? 'Net positive' : 'Net negative';
+
+  const now = new Date();
+  const monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  const monthExp = transactions.filter(t => t.type === 'expense' && t.date.startsWith(monthKey)).reduce((s, t) => s + t.amount, 0);
+  document.getElementById('s-month').textContent = '-$' + fmt(monthExp);
+  document.getElementById('s-month').className = 'stat-value expense';
+  document.getElementById('s-month-note').textContent = 'Expenses this month';
+}
+
+function renderCategoryBreakdown() {
+  const expenses = transactions.filter(t => t.type === 'expense');
+  const byCategory = {};
+  expenses.forEach(t => { byCategory[t.category] = (byCategory[t.category] || 0) + t.amount; });
+  const sorted = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
+  const maxAmount = sorted.length > 0 ? sorted[0][1] : 1;
+
+  const container = document.getElementById('cat-breakdown');
+  if (sorted.length === 0) {
+    container.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:20px;font-size:0.85rem;">No expenses yet</div>';
+    return;
+  }
+  container.innerHTML = sorted.map(([cat, amount], i) => {
+    const color = CAT_COLORS[i % CAT_COLORS.length];
+    const pct = (amount / maxAmount) * 100;
+    return `<div class="cat-item">
+      <div class="cat-dot" style="background:${color}"></div>
+      <div class="cat-name">${cat}</div>
+      <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+      <div class="cat-amount">$${fmt(amount)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderTransactions() {
+  const filterType = document.getElementById('filter-type').value;
+  const filterCat = document.getElementById('filter-cat').value;
+  const filterMonth = document.getElementById('filter-month').value;
+
+  let filtered = transactions;
+  if (filterType !== 'all') filtered = filtered.filter(t => t.type === filterType);
+  if (filterCat !== 'all') filtered = filtered.filter(t => t.category === filterCat);
+  if (filterMonth) filtered = filtered.filter(t => t.date.startsWith(filterMonth));
+
+  const container = document.getElementById('tx-list');
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="empty-state">No transactions found. Add your first one!</div>';
+    return;
+  }
+
+  container.innerHTML = `<table class="tx-table">
+    <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th style="text-align:right">Amount</th><th></th></tr></thead>
+    <tbody>
+      ${filtered.map(t => {
+        const d = new Date(t.date + 'T00:00:00');
+        const dateStr = d.toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'});
+        return `<tr>
+          <td style="white-space:nowrap;color:var(--text-muted);font-size:0.8rem;">${dateStr}</td>
+          <td>${esc(t.desc)}</td>
+          <td style="font-size:0.8rem;color:var(--text-muted);">${esc(t.category)}</td>
+          <td><span class="tx-type ${t.type}">${t.type}</span></td>
+          <td class="tx-amount ${t.type}" style="text-align:right;">${t.type==='expense'?'-':''}$${fmt(t.amount)}</td>
+          <td><span class="tx-delete" onclick="deleteTransaction(${t.id})">&times;</span></td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>`;
+}
+
+function exportCSV() {
+  if (transactions.length === 0) return;
+  const rows = [['Date','Type','Description','Category','Amount']];
+  transactions.forEach(t => rows.push([t.date, t.type, t.desc, t.category, t.amount.toFixed(2)]));
+  const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g,'""') + '"').join(',')).join('\n');
+  const blob = new Blob([csv], {type: 'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'expenses_' + new Date().toISOString().split('T')[0] + '.csv';
+  a.click();
+}
+
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderAll() {
+  renderStats();
+  renderCategoryBreakdown();
+  renderTransactions();
+  populateFilterCats();
+}
+
+// Init
+document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+populateCategories();
+renderAll();
+</script>
+</body>
+</html>
